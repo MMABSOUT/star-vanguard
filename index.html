@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0c0e11" />
+    <title>Star Vanguard — Retro CRT Arcade Space Shooter</title>
+    <meta
+      name="description"
+      content="Play Star Vanguard, a 1981-style CRT vertical space shooter featuring swooping alien formations, mothership bosses, procedural Web Audio, and persistent high scores."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-state="TITLE">
+    <main class="cabinet" id="cabinet" data-state="TITLE">
+      <header class="marquee">
+        <div class="marquee-brand">
+          <h1 class="cabinet-title">STAR VANGUARD</h1>
+        </div>
+        <div class="marquee-actions" role="group" aria-label="Cabinet controls">
+          <button
+            id="btn-pause"
+            class="util-btn"
+            type="button"
+            aria-pressed="false"
+            disabled
+          >
+            PAUSE
+          </button>
+          <button
+            id="btn-mute"
+            class="util-btn"
+            type="button"
+            aria-pressed="false"
+          >
+            SOUND ON
+          </button>
+        </div>
+      </header>
+
+      <div class="cabinet-stage">
+        <section class="crt-bezel" aria-label="Star Vanguard CRT display">
+          <div class="crt-screen">
+            <canvas
+              id="game-canvas"
+              width="480"
+              height="640"
+              aria-label="Star Vanguard arcade playfield"
+            >
+              Your browser does not support HTML5 Canvas.
+            </canvas>
+
+            <div class="crt-hud" aria-label="Game heads-up display">
+              <div class="hud-cell hud-cell-left">
+                <span class="hud-label">1UP</span>
+                <span id="hud-score" class="hud-value">000000</span>
+              </div>
+              <div class="hud-cell hud-cell-center">
+                <span class="hud-label hud-label-amber">HIGH</span>
+                <span id="hud-high-score" class="hud-value hud-value-amber">012000</span>
+              </div>
+              <div class="hud-cell hud-cell-right">
+                <span class="hud-label">WAVE</span>
+                <span id="hud-wave" class="hud-value hud-value-cyan">01</span>
+              </div>
+            </div>
+
+            <div id="boss-bar-wrap" class="boss-bar-wrap" hidden>
+              <span class="boss-bar-label">MOTHERSHIP</span>
+              <div
+                class="boss-bar-track"
+                role="progressbar"
+                aria-label="Boss mothership health"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="100"
+              >
+                <div id="boss-bar-fill" class="boss-bar-fill"></div>
+              </div>
+            </div>
+
+            <div class="crt-hud-bottom">
+              <div
+                id="hud-lives"
+                class="hud-lives"
+                aria-label="Lives remaining"
+              ></div>
+              <div class="hud-bottom-right">
+                <div
+                  id="powerup-indicators"
+                  class="powerup-indicators"
+                  aria-live="polite"
+                ></div>
+                <span
+                  id="hud-combo"
+                  class="hud-combo"
+                  aria-label="Combo multiplier"
+                >1x</span>
+              </div>
+            </div>
+
+            <!-- Title / Attract Overlay -->
+            <div
+              id="overlay-title"
+              class="crt-overlay overlay-title"
+              role="region"
+              aria-label="Title screen"
+            >
+              <div class="overlay-heading-group">
+                <p class="overlay-kicker">SECTOR 09 · 1981</p>
+                <p class="overlay-lead">DEFEND THE FRONTIER</p>
+              </div>
+
+              <button id="btn-start" class="arcade-btn arcade-btn-primary" type="button">
+                START GAME
+              </button>
+
+              <div class="scores-block" aria-label="High scores">
+                <h2 class="scores-heading">HIGH SCORES</h2>
+                <ol id="high-score-list" class="high-score-list"></ol>
+              </div>
+
+              <p class="overlay-footer-hint">ENTER / SPACE TO LAUNCH</p>
+            </div>
+
+            <!-- Pause Overlay -->
+            <div
+              id="overlay-pause"
+              class="crt-overlay overlay-pause"
+              role="dialog"
+              aria-modal="false"
+              aria-labelledby="pause-title"
+              hidden
+            >
+              <h2 id="pause-title" class="overlay-title-text">PAUSED</h2>
+              <div class="overlay-actions">
+                <button
+                  id="btn-pause-resume"
+                  class="arcade-btn arcade-btn-primary"
+                  type="button"
+                >
+                  RESUME
+                </button>
+                <button
+                  id="btn-pause-title"
+                  class="arcade-btn arcade-btn-secondary"
+                  type="button"
+                >
+                  QUIT TO TITLE
+                </button>
+              </div>
+              <p class="overlay-footer-hint">PRESS P OR ESC TO RESUME</p>
+            </div>
+
+            <!-- Game Over Overlay -->
+            <div
+              id="overlay-gameover"
+              class="crt-overlay overlay-gameover"
+              role="dialog"
+              aria-modal="false"
+              aria-labelledby="gameover-title"
+              hidden
+            >
+              <h2 id="gameover-title" class="overlay-title-text is-coral">
+                GAME OVER
+              </h2>
+
+              <div class="gameover-stats">
+                <div class="gameover-stat">
+                  <span class="hud-label">SCORE</span>
+                  <span id="gameover-score" class="gameover-stat-val">000000</span>
+                </div>
+                <div class="gameover-stat">
+                  <span class="hud-label">WAVE</span>
+                  <span id="gameover-wave" class="gameover-stat-val is-cyan">01</span>
+                </div>
+              </div>
+
+              <form id="initials-form" class="initials-form" hidden>
+                <p class="new-record-label">NEW HIGH SCORE</p>
+                <div class="initials-row">
+                  <label class="sr-only" for="initials-input">
+                    Enter 3-character arcade initials
+                  </label>
+                  <input
+                    id="initials-input"
+                    class="initials-input"
+                    type="text"
+                    maxlength="3"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    placeholder="AAA"
+                    inputmode="text"
+                  />
+                  <button
+                    id="btn-save-score"
+                    class="arcade-btn arcade-btn-amber"
+                    type="submit"
+                  >
+                    SAVE
+                  </button>
+                </div>
+              </form>
+
+              <p id="gameover-saved-msg" class="gameover-saved-msg" hidden>
+                SCORE RECORDED
+              </p>
+
+              <ol id="gameover-score-list" class="high-score-list compact-list"></ol>
+
+              <div class="overlay-actions">
+                <button
+                  id="btn-restart"
+                  class="arcade-btn arcade-btn-primary"
+                  type="button"
+                >
+                  PLAY AGAIN
+                </button>
+                <button
+                  id="btn-title"
+                  class="arcade-btn arcade-btn-secondary"
+                  type="button"
+                >
+                  TITLE
+                </button>
+              </div>
+            </div>
+
+            <div class="crt-scanlines" aria-hidden="true"></div>
+            <div class="crt-vignette" aria-hidden="true"></div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="control-deck">
+        <div class="key-legend" aria-label="Keyboard controls">
+          <span class="legend-item"><kbd>←</kbd><kbd>→</kbd> MOVE</span>
+          <span class="legend-item"><kbd>SPACE</kbd> FIRE</span>
+          <span class="legend-item"><kbd>P</kbd> PAUSE</span>
+        </div>
+
+        <div class="touch-controls" role="group" aria-label="Touch controls">
+          <div class="touch-move-group">
+            <button
+              id="touch-left"
+              class="touch-btn"
+              type="button"
+              aria-label="Move left"
+            >
+              &#9664;
+            </button>
+            <button
+              id="touch-right"
+              class="touch-btn"
+              type="button"
+              aria-label="Move right"
+            >
+              &#9654;
+            </button>
+          </div>
+          <button
+            id="touch-fire"
+            class="touch-btn touch-btn-fire"
+            type="button"
+            aria-label="Fire weapon"
+          >
+            FIRE
+          </button>
+        </div>
+      </footer>
+    </main>
+
+    <script type="module">
+      import { StarVanguardGame } from './src/game.js';
+      import { RetroAudio } from './src/audio.js';
+      import { STATES } from './src/constants.js';
+      import {
+        getHighScores,
+        isHighScore,
+        saveHighScore,
+        getMutedPref,
+        setMutedPref,
+      } from './src/storage.js';
+
+      const canvas = document.getElementById('game-canvas');
+      const cabinet = document.getElementById('cabinet');
+
+      const hudScore = document.getElementById('hud-score');
+      const hudHighScore = document.getElementById('hud-high-score');
+      const hudWave = document.getElementById('hud-wave');
+      const hudLives = document.getElementById('hud-lives');
+      const hudCombo = document.getElementById('hud-combo');
+      const bossBarWrap = document.getElementById('boss-bar-wrap');
+      const bossBarFill = document.getElementById('boss-bar-fill');
+      const bossBarTrack = bossBarWrap.querySelector('.boss-bar-track');
+      const powerupIndicators = document.getElementById('powerup-indicators');
+
+      const btnStart = document.getElementById('btn-start');
+      const btnPause = document.getElementById('btn-pause');
+      const btnMute = document.getElementById('btn-mute');
+      const btnRestart = document.getElementById('btn-restart');
+      const btnTitle = document.getElementById('btn-title');
+      const btnPauseResume = document.getElementById('btn-pause-resume');
+      const btnPauseTitle = document.getElementById('btn-pause-title');
+
+      const overlayTitle = document.getElementById('overlay-title');
+      const overlayPause = document.getElementById('overlay-pause');
+      const overlayGameOver = document.getElementById('overlay-gameover');
+      const highScoreList = document.getElementById('high-score-list');
+      const gameOverScoreList = document.getElementById('gameover-score-list');
+      const gameOverScore = document.getElementById('gameover-score');
+      const gameOverWave = document.getElementById('gameover-wave');
+      const initialsForm = document.getElementById('initials-form');
+      const initialsInput = document.getElementById('initials-input');
+      const btnSaveScore = document.getElementById('btn-save-score');
+      const gameOverSavedMsg = document.getElementById('gameover-saved-msg');
+
+      const touchLeft = document.getElementById('touch-left');
+      const touchRight = document.getElementById('touch-right');
+      const touchFire = document.getElementById('touch-fire');
+
+      const SHIP_ICON_SVG =
+        '<svg class="life-icon" viewBox="0 0 11 10" width="14" height="13" aria-hidden="true">' +
+        '<path d="M5 0h1v2h1v2h1v2h2v2h1v2H9V9H7v1H4V9H2v1H0V8h1V6h2V4h1V2h1V0z" fill="#f2f0e4"/>' +
+        '<rect x="5" y="4" width="1" height="2" fill="#4fd1ff"/>' +
+        '</svg>';
+
+      const audio = new RetroAudio();
+      let currentState = STATES.TITLE;
+      let lastLivesRendered = -1;
+      let lastPowerupKey = '';
+      let pendingScore = 0;
+      let pendingWave = 1;
+      let scoreSavedForRun = false;
+      let lastSavedInitials = '';
+      let focusTimer = null;
+
+      function padScore(val) {
+        const n = Math.max(0, Math.floor(Number(val) || 0));
+        return String(n).padStart(6, '0');
+      }
+
+      function padWave(val) {
+        const n = Math.max(1, Math.floor(Number(val) || 1));
+        return String(n).padStart(2, '0');
+      }
+
+      function updateMuteUi(muted) {
+        btnMute.textContent = muted ? 'SOUND OFF' : 'SOUND ON';
+        btnMute.setAttribute('aria-pressed', String(muted));
+        btnMute.classList.toggle('is-muted', muted);
+      }
+
+      function renderLeaderboard(targetEl, scores, highlightEntry = null) {
+        targetEl.textContent = '';
+        scores.forEach((entry, index) => {
+          const li = document.createElement('li');
+          li.className = 'score-row';
+          if (
+            highlightEntry &&
+            entry.initials === highlightEntry.initials &&
+            entry.score === highlightEntry.score &&
+            entry.wave === highlightEntry.wave
+          ) {
+            li.classList.add('is-highlight');
+            highlightEntry = null;
+          }
+
+          const rank = document.createElement('span');
+          rank.className = 'score-rank';
+          rank.textContent = `${index + 1}.`;
+
+          const initials = document.createElement('span');
+          initials.className = 'score-initials';
+          initials.textContent = entry.initials;
+
+          const points = document.createElement('span');
+          points.className = 'score-points';
+          points.textContent = padScore(entry.score);
+
+          const wave = document.createElement('span');
+          wave.className = 'score-wave';
+          wave.textContent = `W${entry.wave}`;
+
+          li.append(rank, initials, points, wave);
+          targetEl.appendChild(li);
+        });
+      }
+
+      function renderLives(lives) {
+        const safeLives = Math.max(0, Math.floor(Number(lives) || 0));
+        if (safeLives === lastLivesRendered) {
+          return;
+        }
+        lastLivesRendered = safeLives;
+        hudLives.setAttribute(
+          'aria-label',
+          `${safeLives} ${safeLives === 1 ? 'life' : 'lives'} remaining`
+        );
+
+        const maxIcons = 5;
+        const shown = Math.min(safeLives, maxIcons);
+        hudLives.innerHTML = SHIP_ICON_SVG.repeat(shown);
+        if (safeLives > maxIcons) {
+          const extra = document.createElement('span');
+          extra.className = 'life-extra';
+          extra.textContent = `+${safeLives - maxIcons}`;
+          hudLives.appendChild(extra);
+        }
+      }
+
+      function renderPowerups(hud) {
+        const items = [];
+        if (hud.shieldActive) {
+          items.push({ cls: 'badge-shield', label: 'SHD' });
+        }
+        if (hud.rapidTimer > 0) {
+          items.push({
+            cls: 'badge-rapid',
+            label: `RPD ${hud.rapidTimer.toFixed(1)}`,
+          });
+        }
+        if (hud.spreadTimer > 0) {
+          items.push({
+            cls: 'badge-spread',
+            label: `SPR ${hud.spreadTimer.toFixed(1)}`,
+          });
+        }
+
+        const key = items.map((i) => `${i.cls}:${i.label}`).join('|');
+        if (key === lastPowerupKey) {
+          return;
+        }
+        lastPowerupKey = key;
+        powerupIndicators.textContent = '';
+
+        for (const item of items) {
+          const badge = document.createElement('span');
+          badge.className = `powerup-badge ${item.cls}`;
+          badge.textContent = item.label;
+          powerupIndicators.appendChild(badge);
+        }
+      }
+
+      function syncTopHighScore(scores) {
+        const top = scores.length > 0 ? scores[0].score : 0;
+        hudHighScore.textContent = padScore(top);
+        return top;
+      }
+
+      const initialMuted = getMutedPref();
+      audio.setMuted(initialMuted);
+      updateMuteUi(initialMuted);
+
+      const initialScores = getHighScores();
+      renderLeaderboard(highScoreList, initialScores);
+      renderLeaderboard(gameOverScoreList, initialScores);
+      const initialHighScore = syncTopHighScore(initialScores);
+
+      const game = new StarVanguardGame(canvas, {
+        audio,
+        initialHighScore,
+        onStateChange: (state, info = {}) => {
+          currentState = state;
+          document.body.dataset.state = state;
+          cabinet.dataset.state = state;
+
+          if (focusTimer) {
+            clearTimeout(focusTimer);
+            focusTimer = null;
+          }
+
+          overlayTitle.hidden = state !== STATES.TITLE;
+          overlayPause.hidden = state !== STATES.PAUSED;
+          overlayGameOver.hidden = state !== STATES.GAME_OVER;
+
+          if (state === STATES.TITLE) {
+            btnPause.disabled = true;
+            btnPause.textContent = 'PAUSE';
+            btnPause.setAttribute('aria-pressed', 'false');
+            bossBarWrap.hidden = true;
+            const scores = getHighScores();
+            renderLeaderboard(highScoreList, scores);
+            const top = syncTopHighScore(scores);
+            game.setHighScore(top);
+          } else if (state === STATES.PLAYING) {
+            btnPause.disabled = false;
+            btnPause.textContent = 'PAUSE';
+            btnPause.setAttribute('aria-pressed', 'false');
+            scoreSavedForRun = false;
+            lastSavedInitials = '';
+            if (document.activeElement instanceof HTMLElement) {
+              document.activeElement.blur();
+            }
+          } else if (state === STATES.PAUSED) {
+            btnPause.disabled = false;
+            btnPause.textContent = 'RESUME';
+            btnPause.setAttribute('aria-pressed', 'true');
+            clearAllTouchInputs();
+          } else if (state === STATES.GAME_OVER) {
+            btnPause.disabled = true;
+            btnPause.textContent = 'PAUSE';
+            btnPause.setAttribute('aria-pressed', 'false');
+            bossBarWrap.hidden = true;
+            clearAllTouchInputs();
+
+            pendingScore = Math.max(0, Math.floor(Number(info.score) || 0));
+            pendingWave = Math.max(1, Math.floor(Number(info.wave) || 1));
+
+            gameOverScore.textContent = padScore(pendingScore);
+            gameOverWave.textContent = padWave(pendingWave);
+
+            const scores = getHighScores();
+            renderLeaderboard(gameOverScoreList, scores);
+            const qualifies = !scoreSavedForRun && isHighScore(pendingScore);
+            initialsForm.hidden = !qualifies;
+            gameOverSavedMsg.hidden = true;
+            btnSaveScore.disabled = false;
+
+            if (qualifies) {
+              initialsInput.value = lastSavedInitials;
+              focusTimer = setTimeout(() => {
+                if (currentState === STATES.GAME_OVER && !initialsForm.hidden) {
+                  initialsInput.focus();
+                }
+              }, 220);
+            }
+          }
+        },
+        onHudUpdate: (hud) => {
+          hudScore.textContent = padScore(hud.score);
+          hudHighScore.textContent = padScore(hud.highScore);
+          hudWave.textContent = padWave(hud.wave);
+
+          const combo = Math.max(1, Math.floor(Number(hud.combo) || 1));
+          hudCombo.textContent = `${combo}x`;
+          hudCombo.classList.toggle('is-active', combo > 1);
+          hudCombo.classList.toggle('is-max', combo >= 6);
+
+          renderLives(hud.lives);
+          renderPowerups(hud);
+
+          const ratio = Number(hud.bossHpRatio) || 0;
+          if (ratio > 0) {
+            const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+            bossBarWrap.hidden = false;
+            bossBarFill.style.width = `${pct}%`;
+            bossBarTrack.setAttribute('aria-valuenow', String(pct));
+          } else {
+            bossBarWrap.hidden = true;
+            bossBarFill.style.width = '0%';
+            bossBarTrack.setAttribute('aria-valuenow', '0');
+          }
+        },
+      });
+
+      function startRun() {
+        audio.unlock();
+        game.startNewGame();
+      }
+
+      function togglePauseAction() {
+        audio.unlock();
+        game.togglePause();
+      }
+
+      function goToTitle() {
+        audio.unlock();
+        game.returnToTitle();
+      }
+
+      btnStart.addEventListener('click', startRun);
+      btnRestart.addEventListener('click', startRun);
+      btnPause.addEventListener('click', togglePauseAction);
+      btnPauseResume.addEventListener('click', togglePauseAction);
+      btnTitle.addEventListener('click', goToTitle);
+      btnPauseTitle.addEventListener('click', goToTitle);
+
+      btnMute.addEventListener('click', () => {
+        audio.unlock();
+        const muted = audio.toggleMute();
+        setMutedPref(muted);
+        updateMuteUi(muted);
+        if (!muted) {
+          audio.playMenuTick();
+        }
+        if (currentState === STATES.PLAYING) {
+          btnMute.blur();
+        }
+      });
+
+      initialsInput.addEventListener('input', () => {
+        const cleaned = initialsInput.value
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 3);
+        if (initialsInput.value !== cleaned) {
+          initialsInput.value = cleaned;
+        }
+      });
+
+      initialsForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (scoreSavedForRun) {
+          return;
+        }
+        audio.unlock();
+        audio.playMenuTick();
+        const raw = initialsInput.value.trim();
+        const sanitized = raw
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 3) || 'AAA';
+        const updated = saveHighScore(sanitized, pendingScore, pendingWave);
+        scoreSavedForRun = true;
+        lastSavedInitials = sanitized;
+        btnSaveScore.disabled = true;
+        initialsForm.hidden = true;
+        gameOverSavedMsg.hidden = false;
+
+        const highlight = {
+          initials: sanitized,
+          score: pendingScore,
+          wave: pendingWave,
+        };
+        renderLeaderboard(highScoreList, updated, highlight);
+        renderLeaderboard(gameOverScoreList, updated, highlight);
+        const top = syncTopHighScore(updated);
+        game.setHighScore(top);
+      });
+
+      window.addEventListener('keydown', (event) => {
+        if (
+          currentState === STATES.TITLE &&
+          (event.code === 'Enter' || event.code === 'Space')
+        ) {
+          const active = document.activeElement;
+          if (active && (active.tagName === 'BUTTON' || active.tagName === 'INPUT')) {
+            return;
+          }
+          event.preventDefault();
+          startRun();
+        }
+      });
+
+      // Multi-touch safe pointer controls
+      const touchState = {
+        left: new Set(),
+        right: new Set(),
+        fire: new Set(),
+      };
+
+      function pushTouchState() {
+        const left = touchState.left.size > 0;
+        const right = touchState.right.size > 0;
+        const fire = touchState.fire.size > 0;
+        touchLeft.classList.toggle('is-pressed', left);
+        touchRight.classList.toggle('is-pressed', right);
+        touchFire.classList.toggle('is-pressed', fire);
+        game.setTouchInput({ left, right, fire });
+      }
+
+      function clearAllTouchInputs() {
+        if (
+          touchState.left.size === 0 &&
+          touchState.right.size === 0 &&
+          touchState.fire.size === 0
+        ) {
+          return;
+        }
+        touchState.left.clear();
+        touchState.right.clear();
+        touchState.fire.clear();
+        pushTouchState();
+      }
+
+      function bindTouchButton(button, key) {
+        const press = (event) => {
+          event.preventDefault();
+          audio.unlock();
+          touchState[key].add(event.pointerId);
+          pushTouchState();
+        };
+        const release = (event) => {
+          if (touchState[key].delete(event.pointerId)) {
+            pushTouchState();
+          }
+        };
+
+        button.addEventListener('pointerdown', press);
+        button.addEventListener('pointerup', release);
+        button.addEventListener('pointercancel', release);
+        button.addEventListener('pointerleave', release);
+        button.addEventListener('contextmenu', (event) => event.preventDefault());
+      }
+
+      bindTouchButton(touchLeft, 'left');
+      bindTouchButton(touchRight, 'right');
+      bindTouchButton(touchFire, 'fire');
+
+      window.addEventListener('blur', clearAllTouchInputs);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          clearAllTouchInputs();
+        }
+      });
+
+      renderLives(3);
+      game.start();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "star-vanguard",
+  "version": "1.0.0",
+  "description": "A 1981-style CRT vertical arcade space shooter built with HTML5 Canvas, ES modules, and Web Audio.",
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes serve -l 3000 .",
+    "check": "node --check src/constants.js src/sprites.js src/game.js src/audio.js src/storage.js"
+  }
+}
